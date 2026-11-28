@@ -1,4 +1,5 @@
 import requests
+from requests.exceptions import HTTPError, JSONDecodeError, RequestException, Timeout
 
 from backend import config
 
@@ -24,10 +25,21 @@ class SearchClient:
                 timeout=15
             )
             response.raise_for_status()
-        except Exception as e:
-            return (str(e), [])
-        
-        data = response.json()
+            data = response.json()
+        # Request errors can contain the full URL, including the API key.
+        except HTTPError as error:
+            if error.response is not None:
+                return (f"serpapi_http_{error.response.status_code}", [])
+            return ("serpapi_http_error", [])
+        except Timeout:
+            return ("serpapi_timeout", [])
+        except JSONDecodeError:
+            return ("serpapi_invalid_json", [])
+        except RequestException:
+            return ("serpapi_request_failed", [])
+
+        if not isinstance(data, dict):
+            return ("serpapi_invalid_response", [])
 
         if data.get("error"):
             return ("serpapi_error", [])
